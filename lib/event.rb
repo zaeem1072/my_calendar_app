@@ -4,14 +4,8 @@ require 'date'
 class Event
   include ORM
 
-  columns %w[id title description date]
-
-  comparisons({
-    'id' => lambda { |ov, v| ov == v.to_i },
-    'title' => lambda { |ov, v| ov.downcase.include?(v.to_s.downcase.strip) },
-    'description' => lambda { |ov, v| ov&.downcase&.include?(v.to_s.downcase.strip) },
-    'date' => lambda { |ov, v| ov == v.to_s }
-  })
+  COLUMNS =  %w[id title description date]
+  get_set(COLUMNS)
 
   def date=(new_date)
     validate_date(new_date) if new_date
@@ -67,7 +61,16 @@ class Event
       return false
     end
     
-    super
+    if @id.nil?
+      @id = self.class.next_id
+      data = self.class.all
+      data << self
+    else
+      data = self.class.where({})
+      data.map! { |r| r.id == @id ? self : r }
+    end
+    self.class.save(data.map(&:variables_to_hash))
+    true
   end
 
   def to_s
