@@ -1,7 +1,7 @@
 require 'json'
 require 'fileutils'
 
-module Orm
+module ORM
   def self.included(base)
     base.extend(ClassMethods)
   end
@@ -16,7 +16,7 @@ module Orm
     def build(data)
       obj = new
       data.each do |key, value|
-        obj.send("#{key}=", value) if obj.respond_to?("#{key}= ")
+        obj.send("#{key}=", value) if obj.respond_to?("#{key}=")
       end
       obj
     end
@@ -71,5 +71,44 @@ module Orm
       build(data)
     end
   end
+
+  def set_values(name , val)
+    variable = "#{name}="
+    if !respond_to?(variable)
+      self.class.get_set([name])
+    end
+    send(variable , val)
+  end
+
+  def update(attrs = {})
+    attrs.each { |k, v| set_values(k, v) }
+    data = self.class.where({})
+    data.map! do |r|
+      if r.id == id
+        self
+      else
+        r
+      end
+    end
+    self.class.save(data.map(&:variables_to_hash))
+    self
+  end
+
+  def destroy
+    data = self.class.where({})
+    data.reject! { |r| r.id == id }
+    self.class.save(data.map(&:variables_to_hash))
+    true
+  end
+
+  def variables_to_hash
+    hash = {}
+    self.class::COLUMNS.each do |column|
+      hash[column] = instance_variable_get("@#{column}")
+    end
+    hash
+  end
+
 end
+
 
